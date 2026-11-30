@@ -1,6 +1,6 @@
 /* Service worker приложения «Планы»: офлайн-режим.
    Версию кэша меняем при каждом обновлении index.html. */
-const CACHE = 'plans-v3-2026-11-28m';
+const CACHE = 'plans-v3-2026-11-30i';
 
 const ASSETS = [
   './',
@@ -22,7 +22,43 @@ const ASSETS = [
   './memes/ru3-dieta-10.jpg',
   './memes/ru3-dieta-11.jpg',
   './memes/ru3-dieta-12.jpg',
-  './memes/ru3-dieta-13.jpg'
+  './memes/ru3-dieta-13.jpg',
+  './memes/ru4-1.webp',
+  './memes/ru4-2.webp',
+  './memes/ru4-3.webp',
+  './memes/ru4-4.webp',
+  './memes/ru4-5.webp',
+  './memes/ru4-6.webp',
+  './memes/ru4-7.webp',
+  './memes/ru4-8.webp',
+  './memes/ru4-9.webp',
+  './memes/ru4-10.webp',
+  './memes/ru4-11.webp',
+  './memes/ru4-12.webp',
+  './memes/ru4-13.webp',
+  './memes/ru4-14.webp',
+  './memes/ru4-15.webp',
+  './memes/ru4-16.webp',
+  './memes/ru4-17.webp',
+  './memes/ru4-18.webp',
+  './memes/ru4-19.webp',
+  './memes/ru4-20.webp',
+  './memes/ru4-21.webp',
+  './memes/ru4-22.webp',
+  './memes/ru4-23.webp',
+  './memes/ru4-24.webp',
+  './memes/ru4-25.webp',
+  './memes/ru4-26.webp',
+  './memes/ru4-27.webp',
+  './memes/ru4-28.webp',
+  './memes/ru4-29.webp',
+  './memes/ru4-30.webp',
+  './memes/ru4-31.webp',
+  './memes/ru4-32.webp',
+  './memes/ru4-33.webp',
+  './memes/ru4-34.webp',
+  './memes/ru4-35.webp',
+  './memes/ru4-36.webp'
 ];
 
 self.addEventListener('install', (e) => {
