@@ -1,6 +1,6 @@
 /* Service worker приложения «Планы»: офлайн-режим.
    Версию кэша меняем при каждом обновлении index.html. */
-const CACHE = 'plans-v3-2026-11-30n';
+const CACHE = 'plans-v3-2026-12-02a';
 
 const ASSETS = [
   './',
@@ -58,7 +58,44 @@ const ASSETS = [
   './memes/ru4-33.webp',
   './memes/ru4-34.webp',
   './memes/ru4-35.webp',
-  './memes/ru4-36.webp'
+  './memes/ru4-36.webp',
+  './memes/ru5-ny-1.jpg',
+  './memes/ru5-ny-2.jpg',
+  './memes/ru5-ny-3.jpg',
+  './memes/ru5-ny-4.jpg',
+  './memes/ru5-ny-5.jpg',
+  './memes/ru5-ny-6.jpg',
+  './memes/ru5-ny-7.jpg',
+  './memes/ru5-ny-8.jpg',
+  './memes/ru5-ny-9.jpg',
+  './memes/ru5-ny-10.jpg',
+  './memes/ru5-ny-11.jpg',
+  './memes/ru5-ny-12.jpg',
+  './memes/ru5-ny-13.jpg',
+  './memes/ru5-ny-14.jpg',
+  './memes/ru5-ny-15.jpg',
+  './memes/ru5-ny-16.jpg',
+  './memes/ru5-ny-17.jpg',
+  './memes/ru5-ny-18.jpg',
+  './memes/ru5-ny-19.jpg',
+  './memes/ru5-ny-20.jpg',
+  './memes/ru5-ny-21.jpg',
+  './memes/ru5-ny-22.jpg',
+  './memes/ru5-ny-23.jpg',
+  './memes/ru5-ny-24.jpg',
+  './memes/ru5-ny-25.jpg',
+  './memes/ru5-ny-26.jpg',
+  './memes/ru5-ny-27.jpg',
+  './memes/ru5-ny-28.jpg',
+  './memes/ru5-ny-29.jpg',
+  './memes/ru5-ny-30.jpg',
+  './memes/ru5-ny-31.jpg',
+  './memes/ru5-ny-32.jpg',
+  './memes/ru5-ny-33.jpg',
+  './memes/ru5-ny-34.jpg',
+  './memes/ru5-ny-35.jpg',
+  './memes/ru5-ny-36.jpg',
+  './memes/ru5-ny-37.jpg'
 ];
 
 self.addEventListener('install', (e) => {
