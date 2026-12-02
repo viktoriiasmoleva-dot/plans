@@ -1,6 +1,6 @@
 /* Service worker приложения «Планы»: офлайн-режим.
    Версию кэша меняем при каждом обновлении index.html. */
-const CACHE = 'plans-v3-2026-11-30i';
+const CACHE = 'plans-v3-2026-11-30n';
 
 const ASSETS = [
   './',

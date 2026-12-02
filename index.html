@@ -306,15 +306,11 @@
     transition: height .25s;
   }
   #page-check .glass .n {
-    position: absolute; inset: 0; display: flex; align-items: center;
-    justify-content: center; font-size: 13px; font-weight: 600; color: #9fc4e8;
+    display: none;
   }
   #page-check .glass.full { border-color: #4fc3f7; }
   #page-check .glass .lbl {
-    position: absolute; bottom: 3px; left: 0; right: 0; text-align: center;
-    font-size: 8px; line-height: 1; letter-spacing: .2px;
-    color: #cfe8ff; text-shadow: 0 1px 2px rgba(8, 16, 34, .85);
-    pointer-events: none; overflow: hidden; white-space: nowrap;
+    display: none;
   }
   #page-check .water-count { font-size: 13px; font-weight: 600; color: #6ec2f5; margin-left: 8px; }
   #page-check .water-goal { font-size: 12px; color: #7d9dbf; }
@@ -1792,9 +1788,49 @@
     font: inherit; color-scheme: dark;
   }
 
+  /* ===== 🌗 живое время суток: свет дышит с часами ===== */
+  #daylight {
+    position: fixed; inset: 0; z-index: 90; pointer-events: none;
+    opacity: 0; transition: opacity 1.2s ease;
+    mix-blend-mode: soft-light;
+  }
+  body[data-daytime="morning"] #daylight {
+    opacity: 1;
+    background: linear-gradient(180deg, rgba(255, 196, 128, .18), rgba(255, 150, 160, .10) 55%, transparent);
+  }
+  body[data-daytime="day"] #daylight { opacity: 0; }
+  body[data-daytime="evening"] #daylight {
+    opacity: 1;
+    background: linear-gradient(180deg, rgba(255, 148, 84, .16), rgba(170, 110, 210, .12) 65%, transparent);
+  }
+  body[data-daytime="night"] #daylight {
+    opacity: 1; mix-blend-mode: screen;
+    background: linear-gradient(180deg, rgba(18, 26, 82, .20), rgba(8, 12, 44, .12));
+  }
+  body[data-daytime="night"] #daylight::after {
+    content: ""; position: absolute; inset: 0;
+    background-image:
+      radial-gradient(1.6px 1.6px at 8% 14%, rgba(255,255,255,.75) 40%, transparent 41%),
+      radial-gradient(1.2px 1.2px at 22% 8%, rgba(255,255,255,.6) 40%, transparent 41%),
+      radial-gradient(1.8px 1.8px at 34% 20%, rgba(255,255,255,.55) 40%, transparent 41%),
+      radial-gradient(1.2px 1.2px at 47% 10%, rgba(255,255,255,.7) 40%, transparent 41%),
+      radial-gradient(1.6px 1.6px at 61% 16%, rgba(255,255,255,.6) 40%, transparent 41%),
+      radial-gradient(1.2px 1.2px at 74% 6%, rgba(255,255,255,.75) 40%, transparent 41%),
+      radial-gradient(1.6px 1.6px at 86% 18%, rgba(255,255,255,.55) 40%, transparent 41%),
+      radial-gradient(1.2px 1.2px at 93% 30%, rgba(255,255,255,.65) 40%, transparent 41%),
+      radial-gradient(1.4px 1.4px at 15% 34%, rgba(255,255,255,.5) 40%, transparent 41%),
+      radial-gradient(1.2px 1.2px at 55% 30%, rgba(255,255,255,.45) 40%, transparent 41%),
+      radial-gradient(1.4px 1.4px at 80% 26%, rgba(255,255,255,.5) 40%, transparent 41%);
+    animation: dayStars 4s ease-in-out infinite alternate;
+  }
+  @keyframes dayStars { 0% { opacity: .35; } 100% { opacity: .9; } }
+
 </style>
 </head>
 <body>
+
+<!-- живое время суток: мягкий свет поверх интерфейса -->
+<div id="daylight" aria-hidden="true"></div>
 
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
@@ -3887,7 +3923,7 @@
     <div class="card">
       <h2>😆 Мемы месяца</h2>
       <p>Свежая партия мемов о диетах и похудении из русского интернета. Сорок девять карточек, коллекция пополняется по мере находок.</p>
-      <p class="muted">Мем дня живёт на вкладке «📅 Мой день» и в чеклисте. Картинки лежат в папке «мемы» рядом с файлами — открываются и без интернета.</p>
+      <p class="muted">Мем дня живёт на вкладке «📅 Мой день» и в чеклисте. Картинки хранятся прямо в приложении (папка memes) — открываются и без интернета.</p>
     </div>
     <div class="catvisit" id="cv-memes"></div>
     <div class="meme-grid" id="memeGrid"></div>
@@ -4152,7 +4188,7 @@ function flashCopy(msg) {
   setTimeout(() => el.remove(), 1800);
 }
 
-/* ===== МЕМЫ (готовые из русского интернета — папка «мемы», ru-*.webp) ===== */
+/* ===== МЕМЫ (готовые из русского интернета — папка memes, ru3/ru4) ===== */
 const MEMES_IMG = [
   { img: "memes/ru3-dieta-1.jpg",   cap: "До боли знакомая сцена: диета с одной стороны, вкусняшки — с другой. У нас вкусняшки в плане, поэтому держаться проще." },
   { img: "memes/ru3-dieta-2.jpg",   cap: "Кто-то выстоял, кто-то не смог. Наш метод: не воевать с собой, а планировать заранее." },
@@ -4993,8 +5029,7 @@ function renderWater() {
   for (let i = 1; i <= WATER_TOTAL; i++) {
     const div = document.createElement("div");
     div.className = "glass" + (i <= w ? " full" : "");
-    div.innerHTML = `<div class="fill" style="height:${i <= w ? 100 : 0}%"></div>` +
-      `<span class="lbl">${WATER_LABELS[i - 1] || ""}</span>`;
+    div.innerHTML = `<div class="fill" style="height:${i <= w ? 100 : 0}%"></div>`;
     div.onclick = () => {
       const wasDone = dayDone(state);
       const target = (state.water === i) ? i - 1 : i;
@@ -5437,6 +5472,20 @@ function advDone() {
     else flashCopy("Окно откроется " + d + " декабря 🎁");
   });
 })();
+
+/* ===== 🌗 живое время суток: свет дышит с часами ===== */
+function dayTimePhase() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 11) return "morning";
+  if (h >= 11 && h < 17) return "day";
+  if (h >= 17 && h < 22) return "evening";
+  return "night";
+}
+function updateDaytime() {
+  document.body.dataset.daytime = dayTimePhase();
+}
+updateDaytime();
+setInterval(updateDaytime, 60000);
 
 /* ===== 🆘 SOS: план без упрёков ===== */
 function openSOS() {
