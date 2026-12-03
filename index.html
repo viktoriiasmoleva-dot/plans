@@ -4801,6 +4801,7 @@ function nightAfterItems() {
 }
 
 function nightSchedule() {
+  if (sickPhase() === "active") return SICK_ITEMS;
   if (!NIGHT) return ITEMS;
   const p = nightPhase();
   if (p === "off") return ITEMS;
@@ -6413,10 +6414,10 @@ function render() {
   });
   const done = itemsCount(state), w = waterOf(state);
   const total = done + w, max = ITEMS.length + WATER_TOTAL;  // 12 + 8 = 20
-  document.getElementById("itemsStat").textContent = done + "/" + ITEMS.length;
+  document.getElementById("itemsStat").textContent = done + "/" + activeItems.length;
   document.getElementById("waterStat").textContent = w + "/8";
   document.getElementById("bar").style.width = (total / max * 100) + "%";
-  setRing("ringItems", done / ITEMS.length);
+  setRing("ringItems", done / activeItems.length);
   setRing("ringWater", w / WATER_TOTAL);
 
   const streak = currentStreak();
@@ -6428,12 +6429,21 @@ function render() {
 
   const needItems = Math.max(0, 8 - done);
   const needWater = Math.max(0, WATER_GOAL - w);
-  document.getElementById("dayheroHint").textContent = (needItems || needWater)
-    ? "До зачёта: " + [
+  const heroHint = document.getElementById("dayheroHint");
+  if (heroHint) {
+    if (sickPhase() === "active") {
+      heroHint.textContent = "🤒 Больничный — день зачтён автоматически. Отдыхай без галочек";
+      heroHint.parentElement.classList.remove("off");
+    } else if (needItems || needWater) {
+      heroHint.textContent = "До зачёта: " + [
         needItems ? needItems + " " + ruPlural(needItems, "дело", "дела", "дел") : "",
         needWater ? needWater + " " + stakanWord(needWater) : ""
-      ].filter(Boolean).join(" + ")
-    : "День зачтён — так держать";
+      ].filter(Boolean).join(" + ");
+      heroHint.parentElement.classList.toggle("off", streak === 0);
+    } else {
+      heroHint.textContent = "День зачтён — так держать";
+    }
+  }
 
   catTick();
   renderCat();
