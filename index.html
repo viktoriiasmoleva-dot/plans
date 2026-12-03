@@ -1982,6 +1982,7 @@
       <div class="date" id="today"></div>
       <div class="nowbar" id="nowBar"></div>
       <div class="nightbar" id="nightBar"></div>
+      <div class="nightbar" id="sickBar"></div>
 
       <div class="dayhero">
         <div class="ringbox">
@@ -4966,7 +4967,10 @@ let state = loadDay(currentDay);
 
 function itemsCount(st) { return ITEMS.filter((_, i) => st["i" + i]).length; }
 function waterOf(st) { return Math.min(st.water || 0, WATER_TOTAL); }
-function dayDone(st) { return itemsCount(st) >= 8 && (st.water || 0) >= WATER_GOAL; }
+function dayDone(st) {
+  if (st && st.sick) return true; /* больничный день автоматически зачтён */
+  return itemsCount(st) >= 8 && (st.water || 0) >= WATER_GOAL;
+}
 
 /* ---------- переход на новый день ---------- */
 let overlayShown = false;
@@ -5523,6 +5527,105 @@ function updateDaytime() {
 }
 updateDaytime();
 setInterval(updateDaytime, 60000);
+
+/* ===== 🤒 больничный: щадящий день без потери серии ===== */
+const SICK_KEY = "fitcheck:sick";
+const SICK_ITEMS = [
+  { t: "💧 Вода по желанию", d: "организм борется — помоги влагой, без нормы" },
+  { t: "💊 Лекарства по расписанию", d: "если назначены врачом" },
+  { t: "🧘 Отдых — главное лекарство", d: "сон и покой, без чувства вины за «сегодня ничего не сделала»" },
+  { t: "☕ Лёгкая еда по аппетиту", d: "бульон, творог, банан — ешь что хочется, без силы" },
+  { t: "🚶 5–10 мин на воздухе", d: "если состояние позволяет; не позволяет — окей, лежим" }
+];
+
+function sickLoad() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SICK_KEY) || "null");
+    if (!s || typeof s !== "object" || typeof s.start !== "string" || !isFinite(s.days)) return null;
+    return s;
+  } catch (e) { return null; }
+}
+let SICK = sickLoad();
+
+function sickSave() {
+  try { localStorage.setItem(SICK_KEY, JSON.stringify(SICK)); } catch (e) {}
+}
+
+function sickActive(dateStr) {
+  if (!SICK) return false;
+  for (let i = 0; i < SICK.days; i++) {
+    if (addDaysKey(SICK.start, i) === dateStr) return true;
+  }
+  return false;
+}
+
+function sickPhase() {
+  if (!SICK) return "off";
+  if (sickActive(todayKey())) return "active";
+  if (dayKey(new Date()) > addDaysKey(SICK.start, SICK.days - 1)) {
+    SICK = null;
+    try { localStorage.removeItem(SICK_KEY); } catch (e) {}
+    return "off";
+  }
+  return "off";
+}
+
+function dayDiff(a, b) {
+  return Math.round((s2d(b) - s2d(a)) / 86400000);
+}
+
+function sickStart(days) {
+  days = Math.max(1, Math.min(14, Math.round(days) || 1));
+  SICK = { start: todayKey(), days: days };
+  sickSave();
+  state.sick = true;
+  saveDay(currentDay, state);
+  render();
+  mdRender();
+  flashCopy("🤒 Больничный на " + days + " " + (days === 1 ? "день" : days < 5 ? "дня" : "дней") + ". Отдыхай, серия под защитой.");
+}
+
+function sickStop() {
+  SICK = null;
+  try { localStorage.removeItem(SICK_KEY); } catch (e) {}
+  const st = loadDay(currentDay);
+  delete st.sick;
+  saveDay(currentDay, st);
+  state = st;
+  render();
+  mdRender();
+  flashCopy("Выздоравливаешь! Возвращаемся к обычному плану 💪");
+}
+
+function sickAction() {
+  if (sickPhase() === "active") {
+    if (confirm("Закрыть больничный и вернуться к обычному плану?")) sickStop();
+    return;
+  }
+  const d = prompt("На сколько дней больничный? (1–14)", "1");
+  if (d == null) return;
+  sickStart(Number(d));
+}
+
+function sickItems() {
+  return sickPhase() === "active" ? SICK_ITEMS : ITEMS;
+}
+
+function renderSickBanner() {
+  const bar = document.getElementById("sickBar");
+  if (!bar) return;
+  if (sickPhase() === "active") {
+    const passed = dayDiff(SICK.start, todayKey()) + 1;
+    bar.className = "nightbar sick";
+    bar.innerHTML = "<span>🤒 <b>Больничный</b> · день " + passed + " из " + SICK.days +
+      " · щадящий режим, серия под защитой</span>" +
+      '<button class="minibtn" onclick="sickAction()">Закрыть</button>';
+  } else {
+    bar.className = "nightbar";
+    bar.innerHTML = '<span>🤒 Заболели? Больничный переведёт день в щадящий режим — серия не порвётся.</span>' +
+      '<button class="minibtn" onclick="sickAction()">Включить</button>';
+  }
+}
 
 /* ===== 🆘 SOS: план без упрёков ===== */
 function openSOS() {
@@ -6105,6 +6208,15 @@ function catSpeech(mood) {
   if (Date.now() < catPatUntil) return "Мррр… ещё раз.";
   if (catResetUntil && Date.now() < catResetUntil) return "Мяу… Ты пропустила день, и я снова котёнок. Но я рядом — начнём заново?";
   if (catFlash) return "Новый уровень! Смотри, какая я стала. 🎉";
+  if (sickPhase() === "active") {
+    const sa = [
+      "Мур… Лежу рядом. Ты выздоравливай, я подожду.",
+      "Не волнуйся о галочках. Я слежу за тем, чтобы ты пила воду и отдыхала.",
+      "Мне тоже бывает плохо. Тогда я сплю. Тебе тоже можно.",
+      "Поглажу тебя хвостом. Лечебный хвост."
+    ];
+    return sa[(itemsCount(state) + waterOf(state)) % sa.length];
+  }
   if (mood === "sleep") {
     const ds = seedRand("dream" + todayKey());
     return DREAMS[Math.floor(ds() * DREAMS.length)];
@@ -6269,12 +6381,14 @@ function render() {
   const np = nightPhase();
   if (np === "shift") dstr += " · ночная смена";
   else if (np === "after") dstr += " · после смены";
+  if (sickPhase() === "active") dstr += " · 🤒 больничный";
   document.getElementById("today").textContent = dstr;
   const list = document.getElementById("list");
   list.innerHTML = "";
   const gentle = isGentle();
   const now = nowInfo();
-  ITEMS.forEach((_, i) => {
+  const activeItems = sickItems();
+  activeItems.forEach((_, i) => {
     const item = itemFor(i, gentle);
     const div = document.createElement("div");
     div.dataset.i = String(i);
@@ -6332,6 +6446,7 @@ function render() {
   renderAdvent();
   nySnowInit();
   renderCatVisits();
+  renderSickBanner();
 }
 
 /* ===== «сейчас»: подсветка текущего дела по времени ===== */
