@@ -5579,11 +5579,16 @@ function sickStart(days) {
   days = Math.max(1, Math.min(14, Math.round(days) || 1));
   SICK = { start: todayKey(), days: days };
   sickSave();
-  state.sick = true;
-  saveDay(currentDay, state);
+  /* помечаем ВСЕ дни периода сразу — чтобы серия не порвалась */
+  for (let i = 0; i < days; i++) {
+    const k = addDaysKey(SICK.start, i);
+    const st = loadDay(k);
+    if (!st.sick) { st.sick = true; saveDay(k, st); }
+  }
+  state = loadDay(currentDay);
   render();
   mdRender();
-  flashCopy("🤒 Больничный на " + days + " " + (days === 1 ? "день" : days < 5 ? "дня" : "дней") + ". Отдыхай, серия под защитой.");
+  flashCopy("🤒 Больничный на " + days + " " + (days === 1 ? "день" : days < 5 ? "дня" : "дней") + ". Все дни периода помечены — серия под защитой.");
 }
 
 function sickStop() {
@@ -6115,6 +6120,7 @@ function catRepairDay(k) {
   const v = cat.days[k];
   if (!v) return;
   const st = loadDay(k);
+  if (st && st.sick) return; /* больничный не трогаем — день зачтён */
   const empty = itemsCount(st) === 0 && (st.water || 0) === 0 &&
                 (Number(st.steps) || 0) < 10000;
   if (empty) {
@@ -6159,7 +6165,9 @@ function catCheckStreak() {
   if (cat.seen === today) return;
   cat.seen = today;
   const y = addDaysKey(today, -1);
-  if (dayDone(loadDay(y))) { catSave(); return; }
+  const yState = loadDay(y);
+  if (yState && yState.sick) { catSave(); return; } /* вчера был больничный — серия жива */
+  if (dayDone(yState)) { catSave(); return; }
   if (cat.xp > 0) catResetUntil = Date.now() + 8000;
   cat.xp = 0;
   cat.days = {};
@@ -6447,6 +6455,11 @@ function render() {
 
   catTick();
   renderCat();
+  /* больничный: страхуем флаг на случай, если день открыли позже включения */
+  if (sickPhase() === "active" && !state.sick) {
+    state.sick = true;
+    saveDay(currentDay, state);
+  }
   renderWater();
   renderSteps();
   renderRead();
