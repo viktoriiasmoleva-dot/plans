@@ -1824,6 +1824,64 @@
     animation: dayStars 4s ease-in-out infinite alternate;
   }
   @keyframes dayStars { 0% { opacity: .35; } 100% { opacity: .9; } }
+  /* подписи дней в календаре месяца: лапка / градусник */
+  .cal-d { position: relative; }
+  .cal-mark {
+    position: absolute; top: 1px; right: 3px;
+    font-size: 9px; font-style: normal; line-height: 1;
+    opacity: .85; pointer-events: none;
+  }
+  .cal-mark.sick { font-size: 8.5px; }
+
+  /* ===== 📝 воскресный чек-ин ===== */
+  .sundaybox {
+    display: none; margin: 14px 0 2px; padding: 13px 14px;
+    border: 1px solid #2c3145; border-radius: 14px;
+    background: linear-gradient(160deg, rgba(255, 190, 120, .07), rgba(201, 168, 255, .06));
+  }
+  .sundaybox.show { display: block; }
+  .sundaybox h3 { font-size: 14.5px; }
+  .sun-q { margin-top: 10px; font-size: 13px; font-weight: 600; color: #d5d9ec; }
+  .sun-opts { display: flex; gap: 6px; margin-top: 6px; }
+  .sun-opt {
+    padding: 6px 9px; border-radius: 10px; cursor: pointer; font-size: 15px;
+    background: rgba(255, 255, 255, .04); border: 1px solid #3a3f63;
+    transition: background-color .2s, border-color .2s, transform .12s;
+  }
+  .sun-opt.on { background: rgba(255, 190, 120, .16); border-color: rgba(255, 190, 120, .55); }
+  .sun-opt:active { transform: scale(.92); }
+  .sundaybox input {
+    width: 100%; margin-top: 6px; background: #0e1119; color: #e7e9f5;
+    border: 1px solid #3a3f63; border-radius: 10px; padding: 9px 10px;
+    font: inherit; color-scheme: dark;
+  }
+  .sundaybox input:focus { outline: none; border-color: var(--acc); }
+  .sun-btn {
+    width: 100%; margin-top: 12px; padding: 10px; font-family: inherit; cursor: pointer;
+    background: var(--accsoft); color: var(--acc); border: 1px solid var(--acc);
+    border-radius: 12px; font-size: 13px; font-weight: 600;
+    transition: filter .15s, transform .12s;
+  }
+  .sun-btn:active { transform: scale(.98); }
+  .sun-done {
+    margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.5;
+    background: rgba(110, 231, 160, .1); border: 1px solid rgba(110, 231, 160, .35);
+    color: #b8f5cf;
+  }
+
+  /* ===== 🙈 спрятанный котик ===== */
+  .hiddencat {
+    position: fixed; z-index: 80; cursor: pointer;
+    font-size: 20px; opacity: 0; filter: grayscale(.3);
+    transition: opacity .4s, transform .2s;
+    animation: catHideWiggle 3.2s ease-in-out infinite;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .hiddencat:hover { opacity: .55 !important; transform: scale(1.15); }
+  @keyframes catHideWiggle {
+    0%, 100% { transform: rotate(-6deg); }
+    50% { transform: rotate(8deg); }
+  }
 
 </style>
 </head>
@@ -2266,6 +2324,19 @@
         <div class="adv-grid" id="advGrid"></div>
         <div id="advToday"></div>
         <button class="adv-btn" id="boomBtn" style="display:none" onclick="nyFireworks()">🎆 Салют!</button>
+      </div>
+
+      <!-- 📝 воскресный чек-ин -->
+      <div class="sundaybox" id="sundayBox">
+        <h3>📝 Воскресный чек-ин</h3>
+        <p class="muted" id="sunIntro">Неделя закрывается осознанно: три вопроса — и фокус на следующую.</p>
+        <div class="sun-q">Как прошла неделя?</div>
+        <div class="sun-opts" id="sunWeek"></div>
+        <div class="sun-q">Чем гордишься больше всего?</div>
+        <input type="text" id="sunPride" maxlength="120" placeholder="Например: не пропустила ни одной тренировки" aria-label="Гордость недели">
+        <div class="sun-q">Один фокус на следующую неделю</div>
+        <input type="text" id="sunFocus" maxlength="120" placeholder="Например: сон до 23:00" aria-label="Фокус следующей недели">
+        <div id="sunResult"></div>
       </div>
 
       <button class="sosbtn" onclick="openSOS()">🆘 Сорвалась? Открыть план без упрёков</button>
@@ -5633,6 +5704,145 @@ function renderSickBanner() {
   }
 }
 
+/* ===== 📝 воскресный чек-ин: закрываем неделю осознанно ===== */
+const SUN_KEY = "fitcheck:sunday";
+function sunWeekKey(d) {
+  const t = s2d(d || todayKey());
+  const day = (t.getDay() + 6) % 7; /* Пн=0 */
+  t.setDate(t.getDate() - day); /* понедельник этой недели */
+  return "W" + t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+}
+function sunLoad() {
+  try {
+    const o = JSON.parse(localStorage.getItem(SUN_KEY) || "{}");
+    return o && typeof o === "object" ? o : {};
+  } catch (e) { return {}; }
+}
+let sunday = sunLoad();
+
+function buildSunScale(id, key) {
+  const box = document.getElementById(id);
+  if (!box) return;
+  const cur = (sunday[sunWeekKey()] || {})[key] || 0;
+  box.innerHTML = D_FACES.map((f, i) => {
+    const v = i + 1;
+    return '<div class="sun-opt' + (v === cur ? " on" : "") + '" data-v="' + v + '" data-k="' + key + '">' + f + "</div>";
+  }).join("");
+  box.querySelectorAll(".sun-opt").forEach(el => {
+    el.onclick = () => {
+      const wk = sunWeekKey();
+      sunday[wk] = Object.assign({ r: 0, pride: "", focus: "" }, sunday[wk] || {});
+      sunday[wk][key] = Number(el.dataset.v);
+      localStorage.setItem(SUN_KEY, JSON.stringify(sunday));
+      buildSunScale("sunWeek", "r");
+    };
+  });
+}
+
+function renderSunday() {
+  const box = document.getElementById("sundayBox");
+  if (!box) return;
+  const isSunday = new Date().getDay() === 0;
+  const wk = sunWeekKey();
+  const done = !!sunday[wk];
+  /* показываем в воскресенье и в течение недели, если ещё не заполнено за прошлую */
+  const prevWk = sunWeekKey(addDaysKey(todayKey(), -7));
+  const stale = !sunday[wk] && !sunday[prevWk];
+  box.classList.toggle("show", isSunday || stale);
+  if (!box.classList.contains("show")) return;
+  buildSunScale("sunWeek", "r");
+  const st = sunday[wk] || {};
+  if (done) {
+    document.getElementById("sunResult").innerHTML =
+      '<div class="sun-done">✅ Чек-ин сохранён: ' + D_FACES[(st.r || 3) - 1] +
+      ' · гордость: «' + escHtml(st.pride || "—") + '» · фокус: «' + escHtml(st.focus || "—") + '»</div>';
+    document.getElementById("sunPride").style.display = "none";
+    document.getElementById("sunFocus").style.display = "none";
+    document.querySelectorAll("#sundayBox .sun-q").forEach(q => { if (q.textContent.indexOf("гордишься") >= 0 || q.textContent.indexOf("фокус") >= 0) q.style.display = "none"; });
+  } else {
+    document.getElementById("sunResult").innerHTML =
+      '<button class="sun-btn" onclick="sunSave()">Сохранить чек-ин · +5 рыбок Василисе 🐟</button>';
+    document.getElementById("sunPride").style.display = "";
+    document.getElementById("sunFocus").style.display = "";
+  }
+}
+
+function sunSave() {
+  const wk = sunWeekKey();
+  const r = (sunday[wk] || {}).r || 0;
+  const pride = document.getElementById("sunPride").value.trim().slice(0, 120);
+  const focus = document.getElementById("sunFocus").value.trim().slice(0, 120);
+  if (!r) { flashCopy("Оцени неделю смайликом — остальное по желанию 🙂"); return; }
+  sunday[wk] = { r: r, pride: pride, focus: focus };
+  localStorage.setItem(SUN_KEY, JSON.stringify(sunday));
+  cat.bank.total += 5;
+  catSave();
+  renderCat();
+  document.getElementById("sunResult").innerHTML =
+    '<div class="sun-done">✅ Чек-ин сохранён: ' + D_FACES[r - 1] +
+    ' · гордость: «' + escHtml(pride || "—") + '» · фокус: «' + escHtml(focus || "—") + '»</div>';
+  renderSunday();
+  flashCopy("📝 Неделя закрыта осознанно! +5 рыбок в копилку.");
+}
+
+/* ===== 🙈 спрятанный котик: раз в неделю прячется на одной из вкладок ===== */
+const HUNT_KEY = "fitcheck:cat-hunt";
+const HUNT_PAGES = ["food", "train", "shop", "memes", "people", "spend", "myday"];
+function huntLoad() {
+  try {
+    const o = JSON.parse(localStorage.getItem(HUNT_KEY) || "{}");
+    return o && typeof o === "object" ? o : {};
+  } catch (e) { return {}; }
+}
+let huntFound = huntLoad();
+
+function huntPlace() {
+  /* детерминированно по неделе: одна вкладка, один угол */
+  const rnd = seedRand("hunt" + sunWeekKey());
+  return {
+    page: HUNT_PAGES[Math.floor(rnd() * HUNT_PAGES.length)],
+    x: 6 + rnd() * 82,   /* % слева */
+    y: 40 + rnd() * 45   /* % сверху */
+  };
+}
+
+function huntSpawn() {
+  const old = document.getElementById("hiddenCat");
+  if (old) old.remove();
+  const wk = sunWeekKey();
+  if (huntFound[wk]) return; /* на этой неделе уже нашли */
+  const place = huntPlace();
+  const active = localStorage.getItem("plans-sub-" + place.page) || place.page;
+  const el = document.createElement("div");
+  el.id = "hiddenCat";
+  el.className = "hiddencat";
+  el.textContent = "🐈‍⬛";
+  el.title = "…мяу?";
+  el.style.left = place.x + "%";
+  el.style.top = place.y + "%";
+  el.style.opacity = "0.3";
+  el.onclick = () => {
+    huntFound[wk] = true;
+    localStorage.setItem(HUNT_KEY, JSON.stringify(huntFound));
+    cat.bank.total += 3;
+    catSave();
+    renderCat();
+    el.remove();
+    flashCopy("🐈‍⬛ Мяу! Ты меня нашла! +3 рыбки в копилку.");
+  };
+  document.body.appendChild(el);
+}
+
+/* котик прячется только на своей вкладке */
+const huntObserver = setInterval(() => {
+  const el = document.getElementById("hiddenCat");
+  if (!el) return;
+  const place = huntPlace();
+  const visible = document.getElementById("page-" + place.page) &&
+    document.getElementById("page-" + place.page).style.display !== "none";
+  el.style.display = visible ? "" : "none";
+}, 800);
+
 /* ===== 🆘 SOS: план без упрёков ===== */
 function openSOS() {
   const m = document.getElementById("sosModal");
@@ -6470,6 +6680,8 @@ function render() {
   nySnowInit();
   renderCatVisits();
   renderSickBanner();
+  renderSunday();
+  huntSpawn();
 }
 
 /* ===== «сейчас»: подсветка текущего дела по времени ===== */
@@ -7986,16 +8198,21 @@ function renderMonth() {
     const ds = dayKey(new Date(y, m, d));
     const st = loadDay(ds);
     const cls = ["cal-d"];
+    let mark = "";
     if (dayDone(st)) { cls.push("mdone"); done++; }
     else if (itemsCount(st) > 0 || (st.water || 0) > 0) cls.push("mpart");
     if (ds === today) cls.push("today");
-    html += `<div class="${cls.join(" ")}">${d}</div>`;
+    /* подпись дня: лапка за закрытый, градусник за больничный */
+    if (st && st.sick) mark = '<i class="cal-mark sick">🤒</i>';
+    else if (dayDone(st)) mark = '<i class="cal-mark">🐾</i>';
+    html += `<div class="${cls.join(" ")}">${d}${mark}</div>`;
   }
 
   html += `</div>
     <div class="wlegend" style="margin-top:10px;">
-      <span><i class="dot green"></i>день закрыт</span>
+      <span><i class="dot green"></i>день закрыт 🐾</span>
       <span><i class="dot" style="background:#4a5077"></i>были отметки</span>
+      <span><i class="dot" style="background:#8a6fae"></i>🤒 больничный</span>
     </div>`;
   document.getElementById("mcalBox").innerHTML = html;
   document.getElementById("mStatDone").textContent = done;
