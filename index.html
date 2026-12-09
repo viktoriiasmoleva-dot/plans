@@ -5697,21 +5697,54 @@ function sickAction() {
   sickStart(Number(d));
 }
 
-/* зачесть прошлый день как больничный — для случая «болела, но больничный не был включён» */
+/* зачесть дни задним числом: все пропущенные дни больничного — одним подтверждением,
+   или ручной диапазон дат, если больничного нет */
 function sickMarkPast() {
+  /* 1) есть активный больничный → пометить его прошедшие непомеченные дни */
+  if (SICK) {
+    const missed = [];
+    for (let i = 0; i < SICK.days; i++) {
+      const k = addDaysKey(SICK.start, i);
+      if (k >= todayKey()) break;
+      if (!loadDay(k).sick) missed.push(k);
+    }
+    if (missed.length) {
+      const ok = confirm("Пометить больничным " + missed.length + " прошедших " +
+        (missed.length === 1 ? "день" : missed.length < 5 ? "дня" : "дней") +
+        " (" + missed[0] + " — " + missed[missed.length - 1] + ")?\nСерия восстановится, дни зачтутся 🤒");
+      if (!ok) return;
+      missed.forEach(k => {
+        const st = loadDay(k);
+        st.sick = true;
+        saveDay(k, st);
+      });
+      render();
+      if (document.getElementById("cardMonth").style.display !== "none") renderMonth();
+      flashCopy("🤒 Зачтено " + missed.length + " дн. — серия восстановлена 🐾");
+      return;
+    }
+  }
+  /* 2) больничного нет (или всё помечено) → ручной ввод диапазона */
   const def = addDaysKey(todayKey(), -1);
-  const ds = prompt("Какой день зачесть как больничный? (дата ГГГГ-ММ-ДД, не раньше 14 дней назад)", def);
-  if (!ds) return;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(ds.trim())) { alert("Формат даты: ГГГГ-ММ-ДД, например " + def); return; }
-  const k = ds.trim();
-  if (dayDiff(k, todayKey()) < 0 || dayDiff(k, todayKey()) > 14) { alert("Можно зачесть только день за последние 14 дней."); return; }
-  if (dayDone(loadDay(k))) { flashCopy("Этот день и так зачтён 🐾"); return; }
-  const st = loadDay(k);
-  st.sick = true;
-  saveDay(k, st);
+  const input = prompt(
+    "Какие дни зачесть как больничный?\nОдна дата (2026-12-04) или диапазон (2026-12-03:2026-12-08).\nНе раньше 14 дней назад.", def);
+  if (!input) return;
+  const m = String(input).trim().match(/^(\d{4}-\d{2}-\d{2})(?::(\d{4}-\d{2}-\d{2}))?$/);
+  if (!m) { alert("Формат: 2026-12-04 или 2026-12-03:2026-12-08"); return; }
+  let a = m[1], b = m[2] || m[1];
+  if (dayDiff(a, b) < 0) { const t = a; a = b; b = t; }
+  if (dayDiff(a, todayKey()) < 0 || dayDiff(a, todayKey()) > 14 || dayDiff(b, todayKey()) < 0) {
+    alert("Можно зачесть только дни за последние 14 дней (и не будущие).");
+    return;
+  }
+  let n = 0;
+  for (let k = a; dayDiff(k, b) >= 0; k = addDaysKey(k, 1)) {
+    const st = loadDay(k);
+    if (!st.sick) { st.sick = true; saveDay(k, st); n++; }
+  }
   render();
-  switchView("m");
-  flashCopy("🤒 День " + k + " зачтён как больничный. Серия восстановлена 🐾");
+  if (document.getElementById("cardMonth").style.display !== "none") renderMonth();
+  flashCopy(n ? "🤒 Зачтено " + n + " дн. — серия восстановлена 🐾" : "Эти дни и так зачтены 🐾");
 }
 
 function sickItems() {
@@ -5726,12 +5759,13 @@ function renderSickBanner() {
     bar.className = "nightbar sick";
     bar.innerHTML = "<span>🤒 <b>Больничный</b> · день " + passed + " из " + SICK.days +
       " · щадящий режим, серия под защитой</span>" +
+      '<button class="minibtn" onclick="sickMarkPast()">Зачесть дни задним числом</button>' +
       '<button class="minibtn" onclick="sickAction()">Закрыть</button>';
   } else {
     bar.className = "nightbar";
     bar.innerHTML = '<span>🤒 Заболели? Больничный переведёт день в щадящий режим — серия не порвётся.</span>' +
       '<button class="minibtn" onclick="sickAction()">Включить</button>' +
-      '<button class="minibtn" onclick="sickMarkPast()">Зачесть прошлый день</button>';
+      '<button class="minibtn" onclick="sickMarkPast()">Зачесть дни задним числом</button>';
   }
 }
 
