@@ -5646,6 +5646,19 @@ function dayDiff(a, b) {
   return Math.round((s2d(b) - s2d(a)) / 86400000);
 }
 
+/* восстановление больничных дней задним числом: если приложение не открывали
+   несколько дней — при первом запуске помечаем все прошедшие дни периода */
+function sickBackfill() {
+  if (!SICK) return;
+  const today = todayKey();
+  const passed = Math.min(SICK.days, dayDiff(SICK.start, today) + 1);
+  for (let i = 0; i < passed; i++) {
+    const k = addDaysKey(SICK.start, i);
+    const st = loadDay(k);
+    if (!st.sick) { st.sick = true; saveDay(k, st); }
+  }
+}
+
 function sickStart(days) {
   days = Math.max(1, Math.min(14, Math.round(days) || 1));
   SICK = { start: todayKey(), days: days };
@@ -5684,6 +5697,23 @@ function sickAction() {
   sickStart(Number(d));
 }
 
+/* зачесть прошлый день как больничный — для случая «болела, но больничный не был включён» */
+function sickMarkPast() {
+  const def = addDaysKey(todayKey(), -1);
+  const ds = prompt("Какой день зачесть как больничный? (дата ГГГГ-ММ-ДД, не раньше 14 дней назад)", def);
+  if (!ds) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ds.trim())) { alert("Формат даты: ГГГГ-ММ-ДД, например " + def); return; }
+  const k = ds.trim();
+  if (dayDiff(k, todayKey()) < 0 || dayDiff(k, todayKey()) > 14) { alert("Можно зачесть только день за последние 14 дней."); return; }
+  if (dayDone(loadDay(k))) { flashCopy("Этот день и так зачтён 🐾"); return; }
+  const st = loadDay(k);
+  st.sick = true;
+  saveDay(k, st);
+  render();
+  switchView("m");
+  flashCopy("🤒 День " + k + " зачтён как больничный. Серия восстановлена 🐾");
+}
+
 function sickItems() {
   return sickPhase() === "active" ? SICK_ITEMS : ITEMS;
 }
@@ -5700,7 +5730,8 @@ function renderSickBanner() {
   } else {
     bar.className = "nightbar";
     bar.innerHTML = '<span>🤒 Заболели? Больничный переведёт день в щадящий режим — серия не порвётся.</span>' +
-      '<button class="minibtn" onclick="sickAction()">Включить</button>';
+      '<button class="minibtn" onclick="sickAction()">Включить</button>' +
+      '<button class="minibtn" onclick="sickMarkPast()">Зачесть прошлый день</button>';
   }
 }
 
@@ -6596,6 +6627,7 @@ function celebrate() {
 }
 
 function render() {
+  sickBackfill(); /* больничные дни восстанавливаются до любой проверки серии */
   let dstr = s2d(currentDay).toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
   const np = nightPhase();
   if (np === "shift") dstr += " · ночная смена";
